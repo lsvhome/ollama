@@ -2266,17 +2266,20 @@ func generate(cmd *cobra.Command, opts runOptions) error {
 	return nil
 }
 
-func RunServer(_ *cobra.Command, _ []string) error {
+func RunServer(cmd *cobra.Command, _ []string) error {
 	if err := initializeKeypair(); err != nil {
 		return err
 	}
+
+	modelName, _ := cmd.Flags().GetString("model")
+	numCtx, _ := cmd.Flags().GetInt("num_ctx")
 
 	ln, err := net.Listen("tcp", envconfig.Host().Host)
 	if err != nil {
 		return err
 	}
 
-	err = server.Serve(ln)
+	err = server.Serve(ln, modelName, numCtx)
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}
@@ -2659,6 +2662,9 @@ func NewCLI() *cobra.Command {
 		Args:    cobra.ExactArgs(0),
 		RunE:    RunServer,
 	}
+
+	serveCmd.Flags().String("model", "", "Preload a model on startup")
+	serveCmd.Flags().Int("num_ctx", 4096, "Set default context length")
 
 	pullCmd := &cobra.Command{
 		Use:     "pull MODEL",

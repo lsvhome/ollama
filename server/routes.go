@@ -2472,7 +2472,7 @@ func (s *Server) ModelRecommendationsExperimentalHandler(c *gin.Context) {
 	})
 }
 
-func Serve(ln net.Listener) error {
+func Serve(ln net.Listener, modelName string, numCtx int) error {
 	slog.SetDefault(logutil.NewLogger(os.Stderr, envconfig.LogLevel()))
 	slog.Info("server config", "env", envconfig.Values())
 	cloudDisabled, _ := internalcloud.Status()
@@ -2576,17 +2576,22 @@ func Serve(ln net.Listener) error {
 		totalVRAM += gpu.TotalMemory - envconfig.GpuOverhead()
 	}
 
-	// Set default context based on VRAM tier
-	// Use slightly lower thresholds (47/23 GiB vs. 48/24 GiB) to account for small differences in the exact value
-	switch {
-	case totalVRAM >= 47*format.GibiByte:
-		s.defaultNumCtx = 262144
-	case totalVRAM >= 23*format.GibiByte:
-		s.defaultNumCtx = 32768
-	default:
-		s.defaultNumCtx = 4096
+	// Set default context based on VRAM tier or user override
+	if numCtx > 0 {
+		s.defaultNumCtx = numCtx
+		slog.Info("user-provided default context", "default_num_ctx", s.defaultNumCtx)
+	} else {
+		// Use slightly lower thresholds (47/23 GiB vs. 48/24 GiB) to account for small differences in the exact value
+		switch {
+		case totalVRAM >= 47*format.GibiByte:
+			s.defaultNumCtx = 262144
+		case totalVRAM >= 23*format.GibiByte:
+			s.defaultNumCtx = 32768
+		default:
+			s.defaultNumCtx = 4096
+		}
+		slog.Info("vram-based default context", "total_vram", format.HumanBytes2(totalVRAM), "default_num_ctx", s.defaultNumCtx)
 	}
-	slog.Info("vram-based default context", "total_vram", format.HumanBytes2(totalVRAM), "default_num_ctx", s.defaultNumCtx)
 
 	err = srvr.Serve(ln)
 	// If server is closed from the signal handler, wait for the ctx to be done
