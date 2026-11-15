@@ -515,6 +515,15 @@ func (s *Scheduler) processCompleted(ctx context.Context) {
 // Complete the pending request and send the runner back to the requester
 // Wires up a finished event after the request context is completed
 // Updates session duration, and resets expiration timer
+func (s *Scheduler) Preload(ctx context.Context, m *Model, opts api.Options) {
+	preloadCtx, cancel := context.WithCancel(ctx)
+	success, _ := s.getRunner(preloadCtx, m, opts, nil, true, true, nil)
+	go func() {
+		<-success
+		cancel()
+	}()
+}
+
 func (pending *LlmRequest) useLoadedRunner(runner *runnerRef, finished chan *LlmRequest) {
 	runner.refMu.Lock()
 	defer runner.refMu.Unlock()

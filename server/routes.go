@@ -2562,6 +2562,20 @@ func Serve(ln net.Listener, modelName string, numCtx int) error {
 
 	s.sched.Run(schedCtx)
 
+	if modelName != "" {
+		m, err := s.getExistingModelForRunner(modelName, "")
+		if err != nil {
+			slog.Error("failed to resolve model for preloading", "model", modelName, "error", err)
+		} else {
+			opts := api.DefaultOptions()
+			if numCtx > 0 {
+				opts.NumCtx = numCtx
+			}
+			s.sched.Preload(ctx, m, opts)
+			slog.Info("preloading model", "model", modelName)
+		}
+	}
+
 	// register the experimental webp decoder
 	// so webp images can be used in multimodal inputs
 	image.RegisterFormat("webp", "RIFF????WEBP", webp.Decode, webp.DecodeConfig)
